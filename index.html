@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Threat Detection Dashboard</title>
+
+    <style>
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: #0b1220;
+        color: #e5e7eb;
+      }
+
+      header {
+        background: #020617;
+        color: #60a5fa;
+        padding: 22px 40px;
+        font-size: 24px;
+        font-weight: 600;
+        border-bottom: 1px solid #1f2937;
+      }
+
+      .container {
+        padding: 30px 40px;
+        max-width: 1100px;
+        margin: auto;
+      }
+
+      .timestamp {
+        color: #9ca3af;
+        margin-bottom: 25px;
+        font-size: 14px;
+      }
+
+      /* Summary cards */
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+      }
+
+      .summary-card {
+        background: #111827;
+        padding: 25px;
+        border-radius: 12px;
+        border: 1px solid #1f2937;
+        text-align: center;
+        cursor: pointer;
+        transition: all 0.2s;
+      }
+
+      .summary-card:hover {
+        border-color: #60a5fa;
+      }
+
+      .summary-card.active {
+        border-color: #60a5fa;
+        box-shadow: 0 0 12px rgba(96, 165, 250, 0.6);
+      }
+
+      .summary-card h3 {
+        margin: 0;
+        color: #9ca3af;
+      }
+
+      .summary-card .number {
+        font-size: 42px;
+        font-weight: bold;
+        margin-top: 10px;
+        color: #60a5fa;
+      }
+
+      /* Data cards */
+
+      .card {
+        background: #111827;
+        padding: 25px;
+        margin-bottom: 25px;
+        border-radius: 12px;
+        border: 1px solid #1f2937;
+      }
+
+      .card h2 {
+        margin-top: 0;
+      }
+
+      /* List */
+
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+
+      li {
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        background: #020617;
+        border-radius: 8px;
+        border: 1px solid #1f2937;
+        display: flex;
+        justify-content: space-between;
+      }
+
+      .badge {
+        background: #ef4444;
+        color: white;
+        padding: 3px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <header>🚨 Serverless Threat Detection Dashboard</header>
+
+    <div class="container">
+      <div id="timestamp" class="timestamp">Loading data...</div>
+
+      <!-- Summary -->
+
+      <div class="summary">
+        <div id="card404" class="summary-card active">
+          <h3>High 404 IPs</h3>
+          <div id="count404" class="number">—</div>
+        </div>
+
+        <div id="cardSpike" class="summary-card">
+          <h3>Traffic Spikes</h3>
+          <div id="countSpike" class="number">—</div>
+        </div>
+      </div>
+
+      <!-- Recon -->
+
+      <div id="reconCard" class="card">
+        <h2>🔎 Reconnaissance Activity</h2>
+        <ul id="recon"></ul>
+      </div>
+
+      <!-- Spikes -->
+
+      <div id="spikeCard" class="card hidden">
+        <h2>💣 High Request Rate Activity</h2>
+        <ul id="spikes"></ul>
+      </div>
+    </div>
+
+    <script>
+      const url = "https://serverless-log-analytics.s3.amazonaws.com/dashboard/latest.json";
+
+      fetch(url)
+        .then((res) => res.json())
+        .then((data) => {
+          // Timestamp
+          const utc = data.generated_at;
+          const local = new Date(utc).toLocaleString();
+          document.getElementById("timestamp").textContent = `Updated: ${local} (Local) | ${utc} (UTC)`;
+
+          // Counts
+          document.getElementById("count404").textContent = data.high_404_ips.length;
+          document.getElementById("countSpike").textContent = data.traffic_spikes.length;
+
+          // Populate lists
+          const recon = document.getElementById("recon");
+          data.high_404_ips.forEach((i) => {
+            const li = document.createElement("li");
+            li.innerHTML = `<span>${i.ip}</span>
+                    <span class="badge">${i.error_404_count} errors</span>`;
+            recon.appendChild(li);
+          });
+
+          const spikes = document.getElementById("spikes");
+          data.traffic_spikes.forEach((i) => {
+            const li = document.createElement("li");
+            li.innerHTML = `<span>${i.ip}</span>
+                    <span class="badge">${i.requests_per_minute} req/min</span>`;
+            spikes.appendChild(li);
+          });
+        });
+
+      // Tab switching
+
+      const card404 = document.getElementById("card404");
+      const cardSpike = document.getElementById("cardSpike");
+      const reconCard = document.getElementById("reconCard");
+      const spikeCard = document.getElementById("spikeCard");
+
+      card404.onclick = () => {
+        card404.classList.add("active");
+        cardSpike.classList.remove("active");
+
+        reconCard.classList.remove("hidden");
+        spikeCard.classList.add("hidden");
+      };
+
+      cardSpike.onclick = () => {
+        cardSpike.classList.add("active");
+        card404.classList.remove("active");
+
+        spikeCard.classList.remove("hidden");
+        reconCard.classList.add("hidden");
+      };
+    </script>
+  </body>
+</html>
